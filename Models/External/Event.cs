@@ -32,6 +32,9 @@ public class Event
         && StartDate.Value.Date <= DateTime.UtcNow.Date
         && (EndDate == null || EndDate.Value.Date >= DateTime.UtcNow.Date);
 
+    // an event without a start date has not been scheduled yet
+    public bool IsUpcoming => StartDate == null || StartDate.Value.Date > DateTime.UtcNow.Date;
+
 
     private string BuildLocationString()
     {

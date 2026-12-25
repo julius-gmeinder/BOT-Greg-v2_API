@@ -1,4 +1,5 @@
 using BOT_Greg_v2_API.Models.Entities;
+using BOT_Greg_v2_API.Models.Enums;
 using BOT_Greg_v2_API.Models.External;
 using BOT_Greg_v2_API.Repos;
 using BOT_Greg_v2_API.Services;
@@ -23,33 +24,32 @@ public class ScheduleController : ControllerBase
     }
 
     [HttpGet("matches")]
-    public async Task<IActionResult> GetMatchesAsync([FromQuery] string guildDiscordId, [FromQuery] string status = "upcoming", [FromQuery] bool useFilters = true, [FromQuery] string? search = null)
+    public async Task<IActionResult> GetMatchesAsync([FromQuery] string guildDiscordId, [FromQuery] ScheduleStatus status = ScheduleStatus.Both, [FromQuery] bool useFilters = true, [FromQuery] string? search = null)
     {
-        bool live = string.Equals(status, "live", StringComparison.OrdinalIgnoreCase);
-
-        if (!live && !string.Equals(status, "upcoming", StringComparison.OrdinalIgnoreCase))
-            return BadRequest("status");
-
         var guild = await GetFilterGuildAsync(guildDiscordId, useFilters);
         if (useFilters && guild == null)
             return NotFound();
 
         var query = SearchQuery.Create(search);
 
-        if (live)
-        {
-            var liveMatches = (await _liquipedia.GetLiveMatchesAsync())
-                .Where(match => MatchFitsSearch(match, query));
+        List<MatchLive> liveMatches = new();
+        List<MatchUpcoming> upcomingMatches = new();
 
-            var filteredLiveMatches = await FilterMatchesAsync(liveMatches, guild);
-            return Ok(filteredLiveMatches.OrderBy(match => match.DateTime).ToList());
-        }
+        if (status != ScheduleStatus.Upcoming)
+            liveMatches = await FilterMatchesAsync((await _liquipedia.GetLiveMatchesAsync()).Where(match => MatchFitsSearch(match, query)), guild);
 
-        var upcomingMatches = (await _liquipedia.GetMatchesAsync())
-            .Where(match => MatchFitsSearch(match, query));
+        if (status != ScheduleStatus.Live)
+            upcomingMatches = await FilterMatchesAsync((await _liquipedia.GetMatchesAsync()).Where(match => MatchFitsSearch(match, query)), guild);
 
-        var filteredUpcomingMatches = await FilterMatchesAsync(upcomingMatches, guild);
-        return Ok(filteredUpcomingMatches.OrderBy(match => match.DateTime).ToList());
+        // both lists are cached separately, so a match that just started can be part of both
+        var liveMatchIds = liveMatches.Select(match => match.MatchId).ToHashSet();
+
+        // a list of objects, otherwise the scores of the live matches would not be serialized
+        List<object> matches = new();
+        matches.AddRange(liveMatches.OrderBy(match => match.DateTime));
+        matches.AddRange(upcomingMatches.Where(match => !liveMatchIds.Contains(match.MatchId)).OrderBy(match => match.DateTime));
+
+        return Ok(matches);
     }
 
     [HttpGet("results")]
@@ -69,7 +69,7 @@ public class ScheduleController : ControllerBase
     }
 
     [HttpGet("events")]
-    public async Task<IActionResult> GetEventsAsync([FromQuery] string guildDiscordId, [FromQuery] bool useFilters = true, [FromQuery] string? search = null)
+    public async Task<IActionResult> GetEventsAsync([FromQuery] string guildDiscordId, [FromQuery] ScheduleStatus status = ScheduleStatus.Both, [FromQuery] bool useFilters = true, [FromQuery] string? search = null)
     {
         var guild = await GetFilterGuildAsync(guildDiscordId, useFilters);
         if (useFilters && guild == null)
@@ -78,6 +78,7 @@ public class ScheduleController : ControllerBase
         var query = SearchQuery.Create(search);
 
         var events = (await _liquipedia.GetEventsAsync())
+            .Where(ev => EventFitsStatus(ev, status))
             .Where(ev => query == null || query.Fits(ev.EventName, ev.TierString, ev.LocationString))
             .Where(ev => guild == null || _filters.EventPassesFilters(guild, ev));
 
@@ -108,6 +109,17 @@ public class ScheduleController : ControllerBase
             : new Dictionary<string, Team>();
 
         return matches.Where(match => _filters.MatchPassesFilters(guild, match, teamsByName)).ToList();
+    }
+
+    private static bool EventFitsStatus(Event ev, ScheduleStatus status)
+    {
+        return status switch
+        {
+            ScheduleStatus.Live => ev.IsOngoing,
+            ScheduleStatus.Upcoming => ev.IsUpcoming,
+            // events that ended since they were cached are neither
+            _ => ev.IsOngoing || ev.IsUpcoming
+        };
     }
 
     private static bool MatchFitsSearch(MatchBase match, SearchQuery? query)

@@ -12,7 +12,7 @@ Everything the bot frontend has to adapt to. Internal changes that the bot does 
 6. All Discord ids got renamed to `...DiscordId` in request bodies, query parameters and responses (`guildId` -> `guildDiscordId`, `roleId` -> `roleDiscordId`, ...), see section 4.
 7. **Role management is opt-in** (new setting `roleManagement`, default `false`). Without it the bot must not create any role: no alert role, no filter roles, no role links, alerts without mentions. See section 7.
 8. **Settings are read and set as a whole** (`GET` / `POST api/Settings`, like the alert config). All `api/Settings/Toggle...` endpoints are gone. See section 4 (Settings) and section 7.
-9. New user endpoints `GET api/Schedule/matches` (`status=upcoming` or `live`), `results` and `events` with `search` and optional guild filters, and `isOngoing` on events. See section 9.
+9. New user endpoints `GET api/Schedule/matches` and `events` (`status=both`, `live` or `upcoming`) and `results` with `search` and optional guild filters, and `isOngoing` on events. See section 9.
 
 ---
 
@@ -415,17 +415,18 @@ Three new endpoints for the user commands `/matches`, `/results` and `/events` (
 | `guildDiscordId` | required | the guild whose filters are applied |
 | `useFilters` | optional, default `true` | `false` = every match / event, the guild is not even loaded (it does not have to exist) |
 | `search` | optional | trimmed, null / empty / whitespace = no search. Case insensitive `contains`, also ignoring spaces, dashes and other symbols ("a tier" finds "A-Tier"). Shorthands of `Constants.SearchAliases` work both ways ("iem" finds "Intel Extreme Masters", "natus vincere" finds "NaVi") |
-| `status` | only `matches`, default `upcoming` | `upcoming` or `live` (case insensitive) |
+| `status` | only `matches` and `events`, default `both` | `both`, `live` or `upcoming` (case insensitive) |
 
 | Status | When |
 |---|---|
 | `404` | `useFilters=true` and the guild does not exist |
-| `400` | `matches` with an invalid `status` (body `status`) |
+| `400` | `matches` or `events` with an invalid `status` (default validation error body) |
 
 Filters work like in the alerts: any filter that passes is enough, a guild without filters gets everything (`useFilters=false` does the same).
 
 ### `GET api/Schedule/matches`
 
+- `status=both`: the live matches followed by the upcoming matches. A match is never listed twice, `isLive` (bool) tells them apart.
 - `status=upcoming`: `MatchUpcoming[]` (same objects as in the alerts), the matches of the next 25 hours, sorted by `dateTime` ascending.
 - `status=live`: `MatchLive[]`, matches that already started and are not finished (started within the last 12 hours), sorted by `dateTime` ascending. Cached for 5 minutes, so it is not real time.
 - Search fields: `teamX.name`, `teamX.nameShort`, `teamY.name`, `teamY.nameShort`, `eventName`, `tierString`, `stage`.
@@ -447,6 +448,8 @@ Filters work like in the alerts: any filter that passes is enough, a guild witho
 - `Event[]` (same objects as `api/Liquipedia/events`), sorted: ongoing events first, then by `startDate` ascending (no start date last).
 - Search fields: `eventName`, `tierString`, `locationString`.
 - Events only know their name and tier, so only filters with an `event` or an `eventTier` apply to events. Filters with only `team`, `vrsRank` and / or `hltvCoverage` (like the default filter) are skipped. If none of the guild's filters applies to events, every event is returned. An event passes a filter if (`event` is null or equals `eventName`, case insensitive) and (`eventTier` is null or the tier of the event is a valid tier that is `<=` the filter tier). Events with a tier outside of the tier list never pass a filter with a tier.
+- `status=live`: only ongoing events. `status=upcoming`: only events that start after today or have no start date yet. `status=both`: all of them, events that already ended are never listed.
+- New property `isUpcoming` (bool): `startDate` is after today (or null).
 - New property `isOngoing` (bool): `startDate` is today or earlier and `endDate` is today or later (or null).
 - The event list (also used by `api/Liquipedia/events` and `api/Autocomplete/events`) now contains the events of the next 6 months (was: the first 100 events, no upper bound).
 
