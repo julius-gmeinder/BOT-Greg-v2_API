@@ -24,6 +24,15 @@ public class GuildsRepo
         return await _db.Guilds.FirstOrDefaultAsync(x => x.DiscordId == guildDiscordId);
     }
 
+    public async Task<List<string>> GetKnownGuildDiscordIdsAsync(List<string> guildDiscordIds)
+    {
+        // only the ids are selected, loading whole guilds is not needed to know that they exist
+        return await _db.Guilds
+            .Where(x => guildDiscordIds.Contains(x.DiscordId))
+            .Select(x => x.DiscordId)
+            .ToListAsync();
+    }
+
     public async Task AddGuildAsync(GuildDataDto guildDto)
     {
         _db.Guilds.Add(CreateGuild(guildDto));

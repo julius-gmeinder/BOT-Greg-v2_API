@@ -170,8 +170,8 @@ The tables below already use the new names.
 
 | Endpoint | Change |
 |---|---|
-| `GET api/Autocomplete/teams` | data from Liquipedia (teams with a VRS rank), same structure |
-| `GET api/Autocomplete/events` | data from Liquipedia (running and upcoming events), same structure |
+| `GET api/Autocomplete/teams` | data from Liquipedia (teams with a VRS rank), same structure. `input` is matched like the `search` of the schedule (aliases like `navi`), against the name and the short name |
+| `GET api/Autocomplete/events` | data from Liquipedia (running and upcoming events), same structure. `input` is matched like the `search` of the schedule, against the event name |
 | `GET api/Autocomplete/tiers` | `value` is a number now (`[{ name: "🤩 S-Tier", value: 1 }]`), no D-Tier |
 | `GET api/Autocomplete/vrs` | unchanged |
 | `GET api/Autocomplete/stars`, `newstypes` | removed |
@@ -181,6 +181,7 @@ The tables below already use the new names.
 | Endpoint | Change |
 |---|---|
 | `POST api/Guilds`, `POST api/Guilds/sync` | guild data: `{ guildDiscordId, guildName, guildMemberCount }` (no `guildOwner`). Every added guild gets the default filter (section 8) |
+| `POST api/Guilds/known` | new: takes a list of guild ids and returns the ones that exist in the database |
 | `PUT api/Guilds/reset` | still returns the role ids to delete (empty if the role management was disabled). Also disables the role management and adds the default filter again, so the guild is in the same state as a new guild |
 
 ### RoleLinks

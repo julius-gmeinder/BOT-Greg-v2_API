@@ -1,6 +1,7 @@
 ﻿using BOT_Greg_v2_API.Models.Dtos;
 using BOT_Greg_v2_API.Repos;
 using BOT_Greg_v2_API.Services;
+using BOT_Greg_v2_API.Utils;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BOT_Greg_v2_API.Controllers;
@@ -24,9 +25,11 @@ public class AutocompleteController : ControllerBase
     [HttpGet("teams")]
     public async Task<IActionResult> GetTeamsAsync([FromQuery] string? input = null)
     {
+        var query = SearchQuery.Create(input);
+
         // teams are already ordered by vrs rank
         var teams = (await _liquipedia.GetTeamsAsync())
-            .Where(x => string.IsNullOrEmpty(input) || x.Name.Contains(input, StringComparison.OrdinalIgnoreCase))
+            .Where(x => query == null || query.Fits(x.Name, x.NameShort))
             .Take(MaxChoices);
 
         List<AutocompleteDto> autocompleteItems = new();
@@ -45,9 +48,11 @@ public class AutocompleteController : ControllerBase
     [HttpGet("events")]
     public async Task<IActionResult> GetEventsAsync([FromQuery] string? input = null)
     {
+        var query = SearchQuery.Create(input);
+
         // events are already ordered by start date
         var events = (await _liquipedia.GetEventsAsync())
-            .Where(x => string.IsNullOrEmpty(input) || x.EventName.Contains(input, StringComparison.OrdinalIgnoreCase))
+            .Where(x => query == null || query.Fits(x.EventName))
             .Take(MaxChoices);
 
         List<AutocompleteDto> autocompleteItems = new();

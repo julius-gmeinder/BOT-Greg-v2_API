@@ -53,6 +53,14 @@ public class GuildsController : ControllerBase
         return Ok(rolesToDelete);
     }
 
+    // a post, because the ids of all guilds are too long for a query string
+    [HttpPost("known")]
+    public async Task<IActionResult> GetKnownAsync([FromBody] List<string> guildDiscordIds)
+    {
+        var knownIds = await _guilds.GetKnownGuildDiscordIdsAsync(guildDiscordIds);
+        return Ok(knownIds);
+    }
+
     [HttpPost("sync")]
     public async Task<IActionResult> SyncGuildsAsync([FromBody] List<GuildDataDto> allGuilds)
     {
