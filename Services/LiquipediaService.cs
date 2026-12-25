@@ -157,7 +157,7 @@ public class LiquipediaService
         {
             var teamsNode = element.GetProperty("match2opponents");
             var (hltvUrl, faceitUrl) = ParseLinks(element);
-            var (teamXMapScore, teamYMapScore) = ParseLiveMapScore(element, teamsNode);
+            var (teamXMapScore, teamYMapScore) = ParseMapScore(element, teamsNode);
 
             MatchLive match = new()
             {
@@ -276,8 +276,8 @@ public class LiquipediaService
             var (hltvUrl, faceitUrl) = ParseLinks(element);
             List<Map> maps = ParseMaps(element);
 
-            int teamXMapScore = maps.Count(m => m.TeamXScore > m.TeamYScore);
-            int teamYMapScore = maps.Count(m => m.TeamYScore > m.TeamXScore);
+            // not counted from the round scores, a forfeited map has a winner but no rounds
+            var (teamXMapScore, teamYMapScore) = ParseMapScore(element, teamsNode);
 
             if (isForfeitMatch)
             {
@@ -416,9 +416,13 @@ public class LiquipediaService
                     }
                 }
 
-                bool mapPlayed = (gameNode.TryGetProperty("winner", out var winnerProp) && !string.IsNullOrWhiteSpace(winnerProp.GetString()))
+                // liquipedia sets the scores of a forfeited map to -1
+                bool mapForfeited = mapScores[0] < 0 || mapScores[1] < 0;
+
+                bool mapPlayed = !mapForfeited
+                                && ((gameNode.TryGetProperty("winner", out var winnerProp) && !string.IsNullOrWhiteSpace(winnerProp.GetString()))
                                 || mapScores[0] > 0
-                                || mapScores[1] > 0;
+                                || mapScores[1] > 0);
 
                 maps.Add(new Map
                 {
@@ -433,7 +437,7 @@ public class LiquipediaService
     }
 
     // maps won so far: the score of the opponents is preferred, the finished games are the fallback
-    private static (int TeamX, int TeamY) ParseLiveMapScore(JsonElement element, JsonElement teamsNode)
+    private static (int TeamX, int TeamY) ParseMapScore(JsonElement element, JsonElement teamsNode)
     {
         int?[] scores = { null, null };
 
