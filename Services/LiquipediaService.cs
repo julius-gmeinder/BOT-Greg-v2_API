@@ -2,6 +2,7 @@ using BOT_Greg_v2_API.Utils;
 using BOT_Greg_v2_API.Models.Enums;
 using BOT_Greg_v2_API.Models.External;
 using Microsoft.Extensions.Caching.Memory;
+using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Stream = BOT_Greg_v2_API.Models.External.Stream;
@@ -21,12 +22,19 @@ public class LiquipediaService
     private static readonly TimeSpan ResultsCacheTime = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan EventsCacheTime = TimeSpan.FromHours(24);
     private static readonly TimeSpan TeamsCacheTime = TimeSpan.FromHours(24);
+    private static readonly TimeSpan FailedCooldown = TimeSpan.FromMinutes(1); // no new request for this long after a failed one
+    private static readonly TimeSpan StaleCacheTime = TimeSpan.FromMinutes(30); // how long expired data can still replace a failed request
     private static readonly TimeSpan EventEndCacheTime = TimeSpan.FromHours(24);
     private static readonly TimeSpan EventEndFailedCacheTime = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan EventEndTimeout = TimeSpan.FromSeconds(3); // the filters wait for it
 
     private const int EventsPageSize = 500;
     private const int EventsMaxPages = 10; // safety cap for the paging
+
+    // one per list. Static, because every request gets its own instance of this service
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> FetchLocks = new();
+
+    private sealed record CachedList<T>(List<T> Data, DateTime FreshUntil);
 
     public LiquipediaService(HttpClient httpClient, IConfiguration config, ILogger<LiquipediaService> logger, VrsService vrs, IMemoryCache cache)
     {
@@ -41,6 +49,7 @@ public class LiquipediaService
     }
 
     // refetch = true skips the cache and fetches the newest data (which then replaces the cached data)
+    // if that fails it returns an empty list and never old data, alerts must not be based on that
     public Task<List<MatchUpcoming>> GetMatchesAsync(bool refetch = false) => GetCachedAsync("lp_matches", MatchesCacheTime, FetchMatchesAsync, refetch);
 
     public Task<List<MatchLive>> GetLiveMatchesAsync(bool refetch = false) => GetCachedAsync("lp_live", LiveMatchesCacheTime, FetchLiveMatchesAsync, refetch);
@@ -51,22 +60,68 @@ public class LiquipediaService
 
     public Task<List<Team>> GetTeamsAsync(bool refetch = false) => GetCachedAsync("lp_teams", TeamsCacheTime, FetchTeamsAsync, refetch);
 
-    private async Task<List<T>> GetCachedAsync<T>(string key, TimeSpan expiration, Func<Task<List<T>>> fetch, bool refetch)
+    // fetch returns null if it failed, an empty list is a normal result (e. g. no match is live)
+    private async Task<List<T>> GetCachedAsync<T>(string key, TimeSpan expiration, Func<Task<List<T>?>> fetch, bool refetch)
     {
-        if (!refetch && _cache.TryGetValue(key, out List<T>? cached) && cached != null)
+        if (!refetch && GetFromCache<T>(key) is { } cached)
             return cached;
 
-        var data = await fetch();
+        // requests at the same time wait for the first one and then use its data
+        var fetchLock = FetchLocks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
+        await fetchLock.WaitAsync();
 
-        // empty most likely means the request failed, so fetch again next time instead of caching an empty list
-        if (data.Count > 0)
-            _cache.Set(key, data, expiration);
+        try
+        {
+            if (!refetch && GetFromCache<T>(key) is { } fetchedMeanwhile)
+                return fetchedMeanwhile;
 
-        return data;
+            List<T>? data = null;
+
+            try
+            {
+                data = await fetch();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Fetching {key} failed");
+            }
+
+            if (data == null)
+            {
+                _cache.Set(GetFailedKey(key), true, FailedCooldown);
+                return refetch ? new List<T>() : GetFromCache<T>(key) ?? new List<T>();
+            }
+
+            _cache.Set(key, new CachedList<T>(data, DateTime.UtcNow + expiration), expiration + StaleCacheTime);
+            _cache.Remove(GetFailedKey(key));
+
+            return data;
+        }
+        finally
+        {
+            fetchLock.Release();
+        }
     }
 
+    // returns null if the data has to be fetched
+    private List<T>? GetFromCache<T>(string key)
+    {
+        var cached = _cache.Get<CachedList<T>>(key);
 
-    private async Task<List<MatchUpcoming>> FetchMatchesAsync()
+        if (cached != null && cached.FreshUntil > DateTime.UtcNow)
+            return cached.Data;
+
+        // the last request failed: old data is better than none, and asking again would only use up the rate limit
+        if (_cache.TryGetValue(GetFailedKey(key), out _))
+            return cached?.Data ?? new List<T>();
+
+        return null;
+    }
+
+    private static string GetFailedKey(string key) => $"{key}_failed";
+
+
+    private async Task<List<MatchUpcoming>?> FetchMatchesAsync()
     {
         List<MatchUpcoming> matches = new();
 
@@ -83,7 +138,7 @@ public class LiquipediaService
         if (!response.IsSuccessStatusCode)
         {
             _logger.LogError($"Fetching matches failed: {response.StatusCode} - {response.ReasonPhrase}");
-            return matches;
+            return null;
         }
 
         var data = await response.Content.ReadAsStringAsync();
@@ -128,7 +183,7 @@ public class LiquipediaService
         return matches;
     }
 
-    private async Task<List<MatchLive>> FetchLiveMatchesAsync()
+    private async Task<List<MatchLive>?> FetchLiveMatchesAsync()
     {
         List<MatchLive> matches = new();
 
@@ -147,7 +202,7 @@ public class LiquipediaService
         if (!response.IsSuccessStatusCode)
         {
             _logger.LogError($"Fetching live matches failed: {response.StatusCode} - {response.ReasonPhrase}");
-            return matches;
+            return null;
         }
 
         var data = await response.Content.ReadAsStringAsync();
@@ -197,7 +252,7 @@ public class LiquipediaService
         return matches;
     }
 
-    private async Task<List<MatchResult>> FetchResultsAsync()
+    private async Task<List<MatchResult>?> FetchResultsAsync()
     {
         List<MatchResult> results = new();
 
@@ -214,7 +269,7 @@ public class LiquipediaService
         if (!response.IsSuccessStatusCode)
         {
             _logger.LogError($"Fetching results failed: {response.StatusCode} - {response.ReasonPhrase}");
-            return results;
+            return null;
         }
 
         var data = await response.Content.ReadAsStringAsync();
@@ -479,7 +534,7 @@ public class LiquipediaService
         return (teamXWins, teamYWins);
     }
 
-    private async Task<List<Event>> FetchEventsAsync()
+    private async Task<List<Event>?> FetchEventsAsync()
     {
         List<Event> events = new();
 
@@ -499,9 +554,9 @@ public class LiquipediaService
 
             if (!response.IsSuccessStatusCode)
             {
-                // a partial list would be cached for 24 hours, so a failed page returns nothing
+                // a partial list would be cached for 24 hours, so a failed page fails everything
                 _logger.LogError($"Fetching events failed: {response.StatusCode} - {response.ReasonPhrase}");
-                return new List<Event>();
+                return null;
             }
 
             var data = await response.Content.ReadAsStringAsync();
@@ -526,7 +581,8 @@ public class LiquipediaService
                 break;
         }
 
-        return events;
+        // there are always events, so an empty list is not worth 24 hours in the cache
+        return events.Count > 0 ? events : null;
     }
 
     // the cached events are not enough to know this: they miss events that started more than 14 days ago or end today
@@ -644,28 +700,40 @@ public class LiquipediaService
         };
     }
 
-    private async Task<List<Team>> FetchTeamsAsync()
+    private async Task<List<Team>?> FetchTeamsAsync()
     {
         List<Team> teams = new();
 
         var vrsTeams = await _vrs.GetVrsTeamsAsync();
 
         if (vrsTeams.Count == 0)
-            return teams;
+            return null;
 
         var squads = await GetSquadPlayersAsync();
+
+        if (squads == null)
+            return null;
+
         var vrsByPage = MatchSquadsToVrs(squads, vrsTeams);
 
         // chunked to keep the url short
         foreach (var pageNames in vrsByPage.Keys.Chunk(50))
         {
-            teams.AddRange(await GetTeamsByPageNamesAsync(pageNames, vrsByPage));
+            var teamsOfChunk = await GetTeamsByPageNamesAsync(pageNames, vrsByPage);
+
+            // a partial list would be cached for 24 hours, so a failed chunk fails everything
+            if (teamsOfChunk == null)
+                return null;
+
+            teams.AddRange(teamsOfChunk);
         }
 
-        return teams.OrderBy(t => t.Vrs?.Rank ?? int.MaxValue).ToList();
+        // there are always teams, same as with the events
+        return teams.Count > 0 ? teams.OrderBy(t => t.Vrs?.Rank ?? int.MaxValue).ToList() : null;
     }
 
-    private async Task<List<Team>> GetTeamsByPageNamesAsync(string[] pageNames, Dictionary<string, TeamVrs> vrsByPage)
+    // returns null if the request failed
+    private async Task<List<Team>?> GetTeamsByPageNamesAsync(string[] pageNames, Dictionary<string, TeamVrs> vrsByPage)
     {
         List<Team> teams = new();
 
@@ -680,7 +748,7 @@ public class LiquipediaService
         if (!response.IsSuccessStatusCode)
         {
             _logger.LogError($"Fetching teams failed: {response.StatusCode} - {response.ReasonPhrase}");
-            return teams;
+            return null;
         }
 
         var data = await response.Content.ReadAsStringAsync();
@@ -736,7 +804,8 @@ public class LiquipediaService
         return teams;
     }
 
-    private async Task<Dictionary<string, HashSet<string>>> GetSquadPlayersAsync()
+    // returns null if a request failed
+    private async Task<Dictionary<string, HashSet<string>>?> GetSquadPlayersAsync()
     {
         Dictionary<string, HashSet<string>> squads = new(StringComparer.OrdinalIgnoreCase);
 
@@ -752,7 +821,7 @@ public class LiquipediaService
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogError($"Fetching squad players failed: {response.StatusCode} - {response.ReasonPhrase}");
-                break;
+                return null;
             }
 
             var data = await response.Content.ReadAsStringAsync();
