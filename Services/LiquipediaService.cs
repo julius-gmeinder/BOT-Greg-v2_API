@@ -21,6 +21,9 @@ public class LiquipediaService
     private static readonly TimeSpan ResultsCacheTime = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan EventsCacheTime = TimeSpan.FromHours(24);
     private static readonly TimeSpan TeamsCacheTime = TimeSpan.FromHours(24);
+    private static readonly TimeSpan EventEndCacheTime = TimeSpan.FromHours(24);
+    private static readonly TimeSpan EventEndFailedCacheTime = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan EventEndTimeout = TimeSpan.FromSeconds(3); // the filters wait for it
 
     private const int EventsPageSize = 500;
     private const int EventsMaxPages = 10; // safety cap for the paging
@@ -524,6 +527,68 @@ public class LiquipediaService
         }
 
         return events;
+    }
+
+    // the cached events are not enough to know this: they miss events that started more than 14 days ago or end today
+    // never throws, events without a known end date are not part of the result
+    public async Task<HashSet<string>> GetEndedEventNamesAsync(IEnumerable<string> eventNames)
+    {
+        var names = eventNames.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var missingNames = names.Where(name => !_cache.TryGetValue(GetEventEndKey(name), out _)).ToList();
+
+        if (missingNames.Count > 0)
+        {
+            var endDates = await FetchEventEndDatesAsync(missingNames);
+
+            // unknown events are cached too (as null), a failed request only for a short time
+            foreach (var name in missingNames)
+                _cache.Set(GetEventEndKey(name), endDates?.GetValueOrDefault(name), endDates == null ? EventEndFailedCacheTime : EventEndCacheTime);
+        }
+
+        return names
+            .Where(name => _cache.Get<DateTime?>(GetEventEndKey(name))?.Date < DateTime.UtcNow.Date)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static string GetEventEndKey(string eventName) => $"lp_event_end_{eventName.ToLowerInvariant()}";
+
+    // returns null if the request failed
+    private async Task<Dictionary<string, DateTime?>?> FetchEventEndDatesAsync(List<string> eventNames)
+    {
+        Dictionary<string, DateTime?> endDates = new(StringComparer.OrdinalIgnoreCase);
+
+        string nameFilter = string.Join(" OR ", eventNames.Select(name => $"[[name::{name}]]"));
+        string conditions = $"[[game::cs2]] AND ({nameFilter})";
+        string url = $"{Constants.LpApiBaseUrl}/tournament?wiki=counterstrike&query=name,enddate&limit=100&conditions={Uri.EscapeDataString(conditions)}&order=enddate%20DESC";
+
+        try
+        {
+            using CancellationTokenSource timeout = new(EventEndTimeout);
+            var response = await _httpClient.GetAsync(url, timeout.Token);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogError($"Fetching event end dates failed: {response.StatusCode} - {response.ReasonPhrase}");
+                return null;
+            }
+
+            using JsonDocument json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(timeout.Token));
+
+            foreach (var element in json.RootElement.GetProperty("result").EnumerateArray())
+            {
+                DateTime? endDate = DateTime.TryParse(element.GetProperty("enddate").GetString(), out var parsed) ? parsed : null;
+
+                // newest first, so an older event with the same name is ignored
+                endDates.TryAdd(element.GetProperty("name").GetString()!, endDate);
+            }
+
+            return endDates;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Fetching event end dates failed");
+            return null;
+        }
     }
 
     private static bool IsCanceled(JsonElement element)

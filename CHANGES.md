@@ -151,7 +151,7 @@ The tables below already use the new names.
 
 | Endpoint | Change |
 |---|---|
-| `GET api/Filters` | filter: `{ id, nr, roleDiscordId, team, event, eventTier, eventTierString, vrsRank, hltvCoverage }`. `id` is the internal id (Guid) of the filter, `roleDiscordId` is null if the role management is disabled |
+| `GET api/Filters` | filter: `{ id, nr, roleDiscordId, team, event, eventEnded, eventTier, eventTierString, vrsRank, hltvCoverage }`. `eventEnded` is true if the event of the filter is over, so it cant match anymore (false if there is no event or its end date is unknown). `id` is the internal id (Guid) of the filter, `roleDiscordId` is null if the role management is disabled |
 | `GET api/Filters/roles` | only contains the roles of filters that have one (empty if the role management is disabled) |
 | `POST api/Filters` | body: `{ guildDiscordId, roleDiscordId?, team?, event?, eventTier?, vrsRank?, hltvCoverage? }` |
 | `DELETE api/Filters` | body: `{ guildDiscordId, filterIds: ["<id>"] }` (v1: `roleIds`). Response is still the list of role ids the bot has to delete in Discord (empty if the role management is disabled) |

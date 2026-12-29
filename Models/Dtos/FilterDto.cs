@@ -15,6 +15,9 @@ public class FilterDto
 
     public string? Event { get; set; }
 
+    // true if the event is over, so the filter cant match anymore. Also false if the end date is unknown
+    public bool EventEnded { get; set; }
+
     public EventTier? EventTier { get; set; }
     public string? EventTierString => EventTier?.GetString();
 

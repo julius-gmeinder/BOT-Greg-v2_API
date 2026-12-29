@@ -1,5 +1,6 @@
 ﻿using BOT_Greg_v2_API.Models.Dtos;
 using BOT_Greg_v2_API.Repos;
+using BOT_Greg_v2_API.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BOT_Greg_v2_API.Controllers;
@@ -10,11 +11,13 @@ public class FiltersController : ControllerBase
 {
     private readonly FiltersRepo _filters;
     private readonly GuildsRepo _guilds;
+    private readonly LiquipediaService _liquipedia;
 
-    public FiltersController(FiltersRepo filters, GuildsRepo guilds)
+    public FiltersController(FiltersRepo filters, GuildsRepo guilds, LiquipediaService liquipedia)
     {
         _filters = filters;
         _guilds = guilds;
+        _liquipedia = liquipedia;
     }
 
     [HttpGet("")]
@@ -25,6 +28,7 @@ public class FiltersController : ControllerBase
             return NotFound();
 
         var filters = await _filters.GetFiltersAsync(guildDiscordId);
+        var endedEvents = await _liquipedia.GetEndedEventNamesAsync(filters.Where(x => x.Event != null).Select(x => x.Event!));
         List<FilterDto> filterDtos = new();
 
         foreach (var filter in filters)
@@ -36,6 +40,7 @@ public class FiltersController : ControllerBase
                 RoleDiscordId = filter.RoleDiscordId,
                 Team = filter.Team,
                 Event = filter.Event,
+                EventEnded = filter.Event != null && endedEvents.Contains(filter.Event),
                 EventTier = filter.EventTier,
                 VrsRank = filter.VrsRank,
                 HltvCoverage = filter.HltvCoverage
