@@ -99,17 +99,17 @@ The tier of a match is null if Liquipedia uses a tier outside of this list.
 
 ### Alert events
 
-Besides `match` / `result`, only the id names in the `guilds` array changed (`channelId` -> `channelDiscordId`, `roleIds` -> `roleDiscordIds`):
+Besides `match` / `result`, only the id names in the `guilds` array changed (`channelId` -> `channelDiscordId`, `roleIds` -> `roleDiscordIds`) and `guildDiscordId` is new:
 
 ```jsonc
 // matchAlerts
-[{ "match": { ... }, "guilds": [{ "channelDiscordId": "...", "roleDiscordIds": ["..."] }] }]
+[{ "match": { ... }, "guilds": [{ "guildDiscordId": "...", "channelDiscordId": "...", "roleDiscordIds": ["..."] }] }]
 
 // matchDelays, match.dateTime is the new start time
-[{ "match": { ... }, "guilds": [{ "channelDiscordId": "...", "mentionOnDelays": false, "roleDiscordIds": ["..."] }] }]
+[{ "match": { ... }, "guilds": [{ "guildDiscordId": "...", "channelDiscordId": "...", "mentionOnDelays": false, "roleDiscordIds": ["..."] }] }]
 
 // resultAlerts
-[{ "result": { ... }, "guilds": [{ "channelDiscordId": "...", "mentionOnResults": true, "censorResults": false, "roleDiscordIds": ["..."] }] }]
+[{ "result": { ... }, "guilds": [{ "guildDiscordId": "...", "channelDiscordId": "...", "mentionOnResults": true, "censorResults": false, "roleDiscordIds": ["..."] }] }]
 ```
 
 `roleDiscordIds` no longer contains duplicates. It is an empty array for guilds with disabled role management, the alert has to be sent without any mention then (`mentionOnDelays` / `mentionOnResults` have no effect in that case).

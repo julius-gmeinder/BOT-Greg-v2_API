@@ -53,6 +53,7 @@ public class ResultAlertsService
 
                 resultAlert.Guilds.Add(new ResultAlertDto.GuildData()
                 {
+                    GuildDiscordId = guild.DiscordId,
                     ChannelDiscordId = guild.ResultAlertsChannelDiscordId!,
                     MentionOnResults = guild.Settings.MentionOnResults,
                     CensorResults = guild.Settings.CensorResults,

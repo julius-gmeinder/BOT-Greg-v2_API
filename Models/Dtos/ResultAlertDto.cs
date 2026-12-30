@@ -6,6 +6,7 @@ public class ResultAlertDto
 {
     public class GuildData
     {
+        public string GuildDiscordId { get; set; } = null!;
         public string ChannelDiscordId { get; set; } = null!;
         public bool MentionOnResults { get; set; }
         public bool CensorResults { get; set; }

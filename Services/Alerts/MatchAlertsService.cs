@@ -53,6 +53,7 @@ public class MatchAlertsService
 
                 matchAlert.Guilds.Add(new MatchAlertDto.GuildData()
                 {
+                    GuildDiscordId = guild.DiscordId,
                     ChannelDiscordId = guild.MatchAlertsChannelDiscordId!,
                     RoleDiscordIds = rolesToPing
                 });

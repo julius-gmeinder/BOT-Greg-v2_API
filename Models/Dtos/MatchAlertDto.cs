@@ -6,6 +6,7 @@ public class MatchAlertDto
 {
     public class GuildData
     {
+        public string GuildDiscordId { get; set; } = null!;
         public string ChannelDiscordId { get; set; } = null!;
         public List<string> RoleDiscordIds { get; set; } = new();
     }

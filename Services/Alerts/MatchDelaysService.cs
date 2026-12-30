@@ -53,6 +53,7 @@ public class MatchDelaysService
 
                 matchDelay.Guilds.Add(new MatchDelayDto.GuildData()
                 {
+                    GuildDiscordId = guild.DiscordId,
                     ChannelDiscordId = guild.MatchAlertsChannelDiscordId!,
                     MentionOnDelays = guild.Settings.MentionOnDelays,
                     RoleDiscordIds = rolesToPing
