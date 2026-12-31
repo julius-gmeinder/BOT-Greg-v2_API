@@ -1,6 +1,7 @@
 ﻿using BOT_Greg_v2_API.Data;
 using BOT_Greg_v2_API.Models.Dtos;
 using BOT_Greg_v2_API.Models.Entities;
+using BOT_Greg_v2_API.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace BOT_Greg_v2_API.Repos;
@@ -8,10 +9,12 @@ namespace BOT_Greg_v2_API.Repos;
 public class FiltersRepo
 {
     private readonly BotGregDbContext _db;
+    private readonly GuildAuditLogsRepo _auditLogs;
 
-    public FiltersRepo(BotGregDbContext db)
+    public FiltersRepo(BotGregDbContext db, GuildAuditLogsRepo auditLogs)
     {
         _db = db;
+        _auditLogs = auditLogs;
     }
 
     public async Task<List<Filter>> GetFiltersAsync(string guildDiscordId)
@@ -21,7 +24,7 @@ public class FiltersRepo
 
     public async Task AddFilterAsync(Guild guild, FilterAddDto filterDto)
     {
-        _db.Filters.Add(new Filter()
+        Filter filter = new()
         {
             Team = filterDto.Team,
             Event = filterDto.Event,
@@ -30,7 +33,10 @@ public class FiltersRepo
             HltvCoverage = filterDto.HltvCoverage,
             RoleDiscordId = filterDto.RoleDiscordId,
             Guild = guild
-        });
+        };
+
+        _db.Filters.Add(filter);
+        _auditLogs.Add(guild, AuditLogAction.FilterAdded, null, GetLoggedValues(filter));
 
         await _db.SaveChangesAsync();
     }
@@ -63,11 +69,28 @@ public class FiltersRepo
             .Where(x => x.Guild.DiscordId == filterDto.GuildDiscordId && roleDiscordIdsToDelete.Contains(x.BotRoleDiscordId))
             .ToListAsync();
 
+        foreach (var filter in filters)
+            _auditLogs.Add(filter.Guild, AuditLogAction.FilterDeleted, GetLoggedValues(filter), null);
+
         _db.Filters.RemoveRange(filters);
         _db.RoleLinks.RemoveRange(roleLinks);
 
         await _db.SaveChangesAsync();
 
         return roleDiscordIdsToDelete;
+    }
+
+    // the part of a filter that is saved in the audit log
+    public static object GetLoggedValues(Filter filter)
+    {
+        return new
+        {
+            filter.Team,
+            filter.Event,
+            filter.EventTier,
+            filter.VrsRank,
+            filter.HltvCoverage,
+            filter.RoleDiscordId
+        };
     }
 }

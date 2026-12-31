@@ -17,6 +17,7 @@ public class Program
         builder.Services.AddControllers();
         builder.Services.AddSwaggerGen();
         builder.Services.AddMemoryCache();
+        builder.Services.AddHttpContextAccessor();
 
         // Logging
         builder.Logging.ClearProviders();
@@ -61,6 +62,7 @@ public class Program
         builder.Services.AddScoped<RoleLinksRepo>();
         builder.Services.AddScoped<AlertsHistoryRepo>();
         builder.Services.AddScoped<AlertsGuildHistoryRepo>();
+        builder.Services.AddScoped<GuildAuditLogsRepo>();
         builder.Services.AddScoped<AutocompleteRepo>();
 
         // Alerts

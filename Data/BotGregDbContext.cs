@@ -17,6 +17,7 @@ public class BotGregDbContext : DbContext
     public DbSet<AlertHistory> AlertsHistory { get; set; }
     public DbSet<AlertGuildHistory> AlertsGuildHistory { get; set; }
     public DbSet<Log> Logs { get; set; }
+    public DbSet<GuildAuditLog> GuildAuditLogs { get; set; }
 
     public override int SaveChanges()
     {

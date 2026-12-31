@@ -266,12 +266,12 @@ The settings work like the alert config now: one endpoint to get all of them, on
 
 ## 6. Database
 
-New database, the tables of v1 are not migrated by the api. The prod data of v1 is translated once with a separate sql file, see "Translation of the v1 prod data" below. Run `dotnet ef database update` (or `Update-Database`) to apply the new migrations `AddedAlertTables`, `MovedSettingsToGuildSettings`, `RenamedDiscordIds` (only renames columns and an index, no data is lost), `AddedRoleManagement`, `AddedAlertsHistory` and `AddedLogs`.
+New database, the tables of v1 are not migrated by the api. The prod data of v1 is translated once with a separate sql file, see "Translation of the v1 prod data" below. Run `dotnet ef database update` (or `Update-Database`) to apply the new migrations `AddedAlertTables`, `MovedSettingsToGuildSettings`, `RenamedDiscordIds` (only renames columns and an index, no data is lost), `AddedRoleManagement`, `AddedAlertsHistory`, `AddedLogs` and `AddedGuildAuditLogs`.
 
 - Every table has a GuidV7 `Id` as primary key, plus `CreatedAt` and `UpdatedAt` (`BaseEntity`).
 - Discord ids are normal columns named `...DiscordId` (`Guilds.DiscordId`, `Guilds.AlertRoleDiscordId`, `Filters.RoleDiscordId`, `RoleLinks.BotRoleDiscordId`, ...). `Guilds.DiscordId` is unique.
 - Settings, filters and role links reference the guild by its internal `Id` (foreign key column `GuildId`, cascade delete). `GuildId` is always the internal Guid, never the Discord id.
-- Tables: `Guilds`, `GuildSettings`, `Filters`, `RoleLinks`, `AlertsHistory`, `AlertsGuildHistory`, `Logs`.
+- Tables: `Guilds`, `GuildSettings`, `Filters`, `RoleLinks`, `AlertsHistory`, `AlertsGuildHistory`, `Logs`, `GuildAuditLogs`.
 - `Guilds` only holds the guild data and the alert config (`AlertRoleDiscordId`, `MatchAlertsChannelDiscordId`, `ResultAlertsChannelDiscordId`). The settings (`AlertsPaused`, `MentionOnDelays`, `MentionOnResults`, `CensorResults`, `RoleManagement`) are in `GuildSettings`, one row per guild (`GuildSettings.GuildId` is unique). Every new guild gets its settings row with the defaults and its default filter when it is created.
 - `AddedRoleManagement` adds `GuildSettings.RoleManagement` (default `false`) and makes `Filters.RoleDiscordId` nullable. Already existing guilds are migrated so nothing changes for them: guilds that already have an alert role or filters (and therefore roles) get `RoleManagement = true`, guilds without filters get the default filter as a row. Reverting the migration deletes all filters without role.
 - One leftover of that migration: an existing guild with an alert role but without filters has `RoleManagement = true` and a default filter without role. The api handles that (the filter just pings no extra role), disabling and enabling the role management once gives the filter its role.
@@ -282,6 +282,7 @@ New database, the tables of v1 are not migrated by the api. The prod data of v1 
 - Enums are saved as numbers (`EventTier`, `AlertType`, ...), so existing values must never change.
 - `AlertsGuildHistory` has one row per guild and alert (`MatchId`, `Type` = `Match` (0), `Delay` (1) or `Result` (2), `CreatedAt` = time of the alert), deleted together with the guild. Sent means handed over to the bot, nothing is saved if no bot is connected to the stream.
 - `Logs` has the logs of all three apps, see section 11. They are deleted after 30 days (`Constants.LogRetentionDays`).
+- `GuildAuditLogs` has every change of a guild, see section 12. It is deleted together with the guild.
 
 ### Translation of the v1 prod data
 
@@ -509,3 +510,22 @@ All three apps still log to their console, and additionally save their logs in t
   ]
 }
 ```
+
+## 12. Audit log
+
+Every change of a guild (`POST` / `DELETE` of filters, role links, alert config, settings, reset) adds a row to `GuildAuditLogs`, saved together with the change itself. Requests that change nothing add no row, rows are never updated.
+
+| Column | |
+|---|---|
+| `CreatedAt` | time of the change |
+| `Action` | `AlertConfigChanged`, `SettingsChanged`, `FilterAdded`, `FilterDeleted` (one row per filter), `RoleLinkAdded`, `RoleLinkDeleted` or `GuildReset` |
+| `Source` | `Bot`, `Web` or `Api` (no known source) |
+| `UserDiscordId`, `UserName` | who did it, the name is the one at that time |
+| `Trigger` | what the user did: the command in the bot (`/filters add`) or the page and action on the website (`/filters?/add`) |
+| `Changes` | json with the changed properties: `{ "alertsPaused": { "old": false, "new": true } }` |
+
+The api does not know the user, so the bot and the web app send headers with every change (values are url encoded, all of them are optional):
+
+`X-Source: Bot`, `X-User-Discord-Id: 123`, `X-User-Name: juL9e`, `X-Trigger: %2Ffilters%20add`
+
+There is no endpoint to read alerts, logs or audit logs yet.

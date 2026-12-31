@@ -175,6 +175,50 @@ namespace BOT_Greg_v2_API.Data.Migrations
                     b.ToTable("Guilds");
                 });
 
+            modelBuilder.Entity("BOT_Greg_v2_API.Models.Entities.GuildAuditLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Action")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Changes")
+                        .IsRequired()
+                        .HasColumnType("json");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("GuildId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Trigger")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("UserDiscordId")
+                        .HasMaxLength(22)
+                        .HasColumnType("varchar(22)");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GuildId");
+
+                    b.ToTable("GuildAuditLogs");
+                });
+
             modelBuilder.Entity("BOT_Greg_v2_API.Models.Entities.GuildSettings", b =>
                 {
                     b.Property<Guid>("Id")
@@ -308,6 +352,17 @@ namespace BOT_Greg_v2_API.Data.Migrations
                 {
                     b.HasOne("BOT_Greg_v2_API.Models.Entities.Guild", "Guild")
                         .WithMany("Filters")
+                        .HasForeignKey("GuildId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Guild");
+                });
+
+            modelBuilder.Entity("BOT_Greg_v2_API.Models.Entities.GuildAuditLog", b =>
+                {
+                    b.HasOne("BOT_Greg_v2_API.Models.Entities.Guild", "Guild")
+                        .WithMany()
                         .HasForeignKey("GuildId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

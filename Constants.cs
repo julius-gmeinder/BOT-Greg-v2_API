@@ -20,6 +20,15 @@ public static class Constants
     public const int MaxQueuedLogs = 10_000;
     public const int MaxLogsPerRequest = 500;
 
+    // sent by the bot and the web app with every change, saved in the audit log (GuildAuditLogs)
+    public static class Headers
+    {
+        public const string Source = "X-Source";
+        public const string UserDiscordId = "X-User-Discord-Id";
+        public const string UserName = "X-User-Name";
+        public const string Trigger = "X-Trigger";
+    }
+
     // event names of the server-sent-events stream
     public static class StreamEvents
     {

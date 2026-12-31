@@ -1,5 +1,6 @@
 using BOT_Greg_v2_API.Data;
 using BOT_Greg_v2_API.Models.Dtos;
+using BOT_Greg_v2_API.Models.Enums;
 using BOT_Greg_v2_API.Repos;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,12 +12,14 @@ public class SettingsController : ControllerBase
 {
     private readonly GuildsRepo _guilds;
     private readonly RolesRepo _roles;
+    private readonly GuildAuditLogsRepo _auditLogs;
     private readonly BotGregDbContext _db;
 
-    public SettingsController(GuildsRepo guilds, RolesRepo roles, BotGregDbContext db)
+    public SettingsController(GuildsRepo guilds, RolesRepo roles, GuildAuditLogsRepo auditLogs, BotGregDbContext db)
     {
         _guilds = guilds;
         _roles = roles;
+        _auditLogs = auditLogs;
         _db = db;
     }
 
@@ -57,6 +60,7 @@ public class SettingsController : ControllerBase
         }
 
         GuildSettingsResDto res = new();
+        var oldSettings = _guilds.GetGuildsSettings(guild);
 
         _guilds.SetGuildsSettings(guild, settingsDto);
 
@@ -66,9 +70,10 @@ public class SettingsController : ControllerBase
         if (disablesRoleManagement)
             res.RoleDiscordIdsToDelete = _roles.DisableRoleManagement(guild);
 
-        await _db.SaveChangesAsync();
-
         res.NewSettings = _guilds.GetGuildsSettings(guild);
+        _auditLogs.Add(guild, AuditLogAction.SettingsChanged, oldSettings, res.NewSettings);
+
+        await _db.SaveChangesAsync();
         return Ok(res);
     }
 }

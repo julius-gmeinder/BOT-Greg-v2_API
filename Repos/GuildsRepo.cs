@@ -1,6 +1,7 @@
 ﻿using BOT_Greg_v2_API.Data;
 using BOT_Greg_v2_API.Models.Dtos;
 using BOT_Greg_v2_API.Models.Entities;
+using BOT_Greg_v2_API.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace BOT_Greg_v2_API.Repos;
@@ -8,10 +9,12 @@ namespace BOT_Greg_v2_API.Repos;
 public class GuildsRepo
 {
     private readonly BotGregDbContext _db;
+    private readonly GuildAuditLogsRepo _auditLogs;
 
-    public GuildsRepo(BotGregDbContext db)
+    public GuildsRepo(BotGregDbContext db, GuildAuditLogsRepo auditLogs)
     {
         _db = db;
+        _auditLogs = auditLogs;
     }
 
     public async Task<List<Guild>> GetGuildsAsync()
@@ -48,11 +51,14 @@ public class GuildsRepo
 
     public async Task ResetGuildAsync(Guild guild)
     {
+        var before = GetLoggedValues(guild, guild.Filters, guild.RoleLinks);
+
         _db.Filters.RemoveRange(guild.Filters.ToList());
         _db.RoleLinks.RemoveRange(guild.RoleLinks.ToList());
 
         // a reset guild is in the same state as a guild that just got added
-        _db.Filters.Add(CreateDefaultFilter(guild));
+        var defaultFilter = CreateDefaultFilter(guild);
+        _db.Filters.Add(defaultFilter);
 
         guild.AlertRoleDiscordId = null;
 
@@ -67,7 +73,28 @@ public class GuildsRepo
         guild.Settings.CensorResults = false;
         guild.Settings.RoleManagement = false;
 
+        _auditLogs.Add(guild, AuditLogAction.GuildReset, before, GetLoggedValues(guild, new() { defaultFilter }, new()));
+
         await _db.SaveChangesAsync();
+    }
+
+    // everything a reset changes, for the audit log
+    private object GetLoggedValues(Guild guild, List<Filter> filters, List<RoleLink> roleLinks)
+    {
+        return new
+        {
+            // same names as in the alert config, so a property is always called the same
+            MatchAlertChannelDiscordId = guild.MatchAlertsChannelDiscordId,
+            ResultAlertChannelDiscordId = guild.ResultAlertsChannelDiscordId,
+            guild.AlertRoleDiscordId,
+            guild.Settings.AlertsPaused,
+            guild.Settings.MentionOnDelays,
+            guild.Settings.MentionOnResults,
+            guild.Settings.CensorResults,
+            guild.Settings.RoleManagement,
+            Filters = filters.OrderBy(x => x.CreatedAt).Select(FiltersRepo.GetLoggedValues).ToList(),
+            RoleLinks = roleLinks.OrderBy(x => x.CreatedAt).Select(RoleLinksRepo.GetLoggedValues).ToList()
+        };
     }
 
     // adds new guilds, updates existing guilds and removes guilds that are not part of the list anymore
@@ -110,6 +137,8 @@ public class GuildsRepo
 
     public async Task<AlertConfigDto> SetGuildsConfigAsync(Guild guild, AlertConfigDto configDto)
     {
+        var oldConfig = GetGuildsConfig(guild);
+
         guild.MatchAlertsChannelDiscordId = configDto.MatchAlertChannelDiscordId;
         guild.ResultAlertsChannelDiscordId = configDto.ResultAlertChannelDiscordId;
 
@@ -118,8 +147,11 @@ public class GuildsRepo
         if (configDto.AlertRoleDiscordId != null)
             guild.AlertRoleDiscordId = configDto.AlertRoleDiscordId;
 
+        var newConfig = GetGuildsConfig(guild);
+        _auditLogs.Add(guild, AuditLogAction.AlertConfigChanged, oldConfig, newConfig);
+
         await _db.SaveChangesAsync();
-        return GetGuildsConfig(guild);
+        return newConfig;
     }
 
     public GuildSettingsDto GetGuildsSettings(Guild guild)
