@@ -3,6 +3,7 @@ using BOT_Greg_v2_API.Models.Entities;
 using BOT_Greg_v2_API.Models.Enums;
 using BOT_Greg_v2_API.Models.External;
 using BOT_Greg_v2_API.Repos;
+using BOT_Greg_v2_API.Utils;
 
 namespace BOT_Greg_v2_API.Services.Alerts;
 
@@ -69,7 +70,7 @@ public class MatchDelaysService
                 matchDelays.Add(matchDelay);
         }
 
-        _logger.LogInformation($"Found {delayedMatches.Count} delayed matches, sending {matchDelays.Count} match delays");
+        _logger.LogInformation($"Found {delayedMatches.Count} delayed matches, sending {matchDelays.Count} match delays", category: LogCategory.AlertSent);
 
         bool botIsConnected = _stream.ClientCount > 0;
 

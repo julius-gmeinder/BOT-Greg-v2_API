@@ -1,4 +1,6 @@
-﻿using BOT_Greg_v2_API.Services.Alerts;
+﻿using BOT_Greg_v2_API.Models.Enums;
+using BOT_Greg_v2_API.Services.Alerts;
+using BOT_Greg_v2_API.Utils;
 
 namespace BOT_Greg_v2_API.Services;
 
@@ -22,10 +24,10 @@ public class BackgroundWorker : BackgroundService
         // the first run waits for the next full interval (e. g. xx:00, xx:05, xx:10), because matches start at those times
         TimeSpan timeToWait = cooldown - TimeSpan.FromTicks(DateTime.UtcNow.Ticks % cooldown.Ticks);
 
-        _logger.LogInformation($"Waiting {timeToWait:mm\\:ss} minutes to sync the timer with the clock");
+        _logger.LogInformation($"Waiting {timeToWait:mm\\:ss} minutes to sync the timer with the clock", category: LogCategory.Lifecycle);
         await Task.Delay(timeToWait, stoppingToken);
 
-        _logger.LogInformation($"Starting timer with {Constants.SyncCooldownMinutes} minute intervals");
+        _logger.LogInformation($"Starting timer with {Constants.SyncCooldownMinutes} minute intervals", category: LogCategory.Lifecycle);
         using var timer = new PeriodicTimer(cooldown);
 
         await DoWorkAsync();
@@ -53,7 +55,7 @@ public class BackgroundWorker : BackgroundService
             var teamsByName = await filterService.GetTeamsByNameAsync();
 
             if (_stream.ClientCount == 0)
-                _logger.LogWarning("No client is connected to the alert stream, alerts of this run will not be received");
+                _logger.LogWarning("No client is connected to the alert stream, alerts of this run will not be received", category: LogCategory.StreamConnection);
 
             // delays have to run first, otherwise the matches alerted in this run would be compared to themselves
             await matchDelaysService.SendMatchDelaysAsync(matches, teamsByName);
@@ -63,7 +65,7 @@ public class BackgroundWorker : BackgroundService
         catch (Exception ex)
         {
             // an unhandled exception would stop the worker (and the app) for good, the next run just tries again
-            _logger.LogError(ex, "Sending alerts failed");
+            _logger.LogError(ex, "Sending alerts failed", category: LogCategory.AlertFailed);
         }
     }
 }

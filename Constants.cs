@@ -14,6 +14,12 @@ public static class Constants
     public const int MaxFiltersPerGuild = 20;
     public const int MaxRoleLinksPerGuild = 20;
 
+    public const int LogRetentionDays = 30;
+    public const int LogSaveIntervalSeconds = 5;
+    public const int LogRetrySeconds = 30; // if saving the logs failed
+    public const int MaxQueuedLogs = 10_000;
+    public const int MaxLogsPerRequest = 500;
+
     // event names of the server-sent-events stream
     public static class StreamEvents
     {

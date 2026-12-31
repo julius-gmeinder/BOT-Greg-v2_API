@@ -1,4 +1,6 @@
-﻿using System.Collections.Concurrent;
+﻿using BOT_Greg_v2_API.Models.Enums;
+using BOT_Greg_v2_API.Utils;
+using System.Collections.Concurrent;
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
@@ -36,7 +38,7 @@ public class AlertStreamService
         using var appStopping = _lifetime.ApplicationStopping.Register(() => channel.Writer.TryComplete());
 
         _clients[clientId] = channel;
-        _logger.LogInformation($"Client connected to alert stream, {ClientCount} connected in total");
+        _logger.LogInformation($"Client connected to alert stream, {ClientCount} connected in total", category: LogCategory.StreamConnection);
 
         try
         {
@@ -46,7 +48,7 @@ public class AlertStreamService
         finally
         {
             _clients.TryRemove(clientId, out _);
-            _logger.LogInformation($"Client disconnected from alert stream, {ClientCount} connected in total");
+            _logger.LogInformation($"Client disconnected from alert stream, {ClientCount} connected in total", category: LogCategory.StreamConnection);
         }
     }
 

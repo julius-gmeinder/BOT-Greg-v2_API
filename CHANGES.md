@@ -184,6 +184,12 @@ The tables below already use the new names.
 | `POST api/Guilds/known` | new: takes a list of guild ids and returns the ones that exist in the database |
 | `PUT api/Guilds/reset` | still returns the role ids to delete (empty if the role management was disabled). Also disables the role management and adds the default filter again, so the guild is in the same state as a new guild |
 
+### Logs
+
+| Endpoint | Change |
+|---|---|
+| `POST api/Logs` | new, the bot and the web app send their logs here. See section 11 |
+
 ### RoleLinks
 
 | Endpoint | Change |
@@ -260,12 +266,12 @@ The settings work like the alert config now: one endpoint to get all of them, on
 
 ## 6. Database
 
-New database, the tables of v1 are not migrated by the api. The prod data of v1 is translated once with a separate sql file, see "Translation of the v1 prod data" below. Run `dotnet ef database update` (or `Update-Database`) to apply the new migrations `AddedAlertTables`, `MovedSettingsToGuildSettings`, `RenamedDiscordIds` (only renames columns and an index, no data is lost), `AddedRoleManagement` and `AddedAlertsHistory`.
+New database, the tables of v1 are not migrated by the api. The prod data of v1 is translated once with a separate sql file, see "Translation of the v1 prod data" below. Run `dotnet ef database update` (or `Update-Database`) to apply the new migrations `AddedAlertTables`, `MovedSettingsToGuildSettings`, `RenamedDiscordIds` (only renames columns and an index, no data is lost), `AddedRoleManagement`, `AddedAlertsHistory` and `AddedLogs`.
 
 - Every table has a GuidV7 `Id` as primary key, plus `CreatedAt` and `UpdatedAt` (`BaseEntity`).
 - Discord ids are normal columns named `...DiscordId` (`Guilds.DiscordId`, `Guilds.AlertRoleDiscordId`, `Filters.RoleDiscordId`, `RoleLinks.BotRoleDiscordId`, ...). `Guilds.DiscordId` is unique.
 - Settings, filters and role links reference the guild by its internal `Id` (foreign key column `GuildId`, cascade delete). `GuildId` is always the internal Guid, never the Discord id.
-- Tables: `Guilds`, `GuildSettings`, `Filters`, `RoleLinks`, `AlertsHistory`, `AlertsGuildHistory`.
+- Tables: `Guilds`, `GuildSettings`, `Filters`, `RoleLinks`, `AlertsHistory`, `AlertsGuildHistory`, `Logs`.
 - `Guilds` only holds the guild data and the alert config (`AlertRoleDiscordId`, `MatchAlertsChannelDiscordId`, `ResultAlertsChannelDiscordId`). The settings (`AlertsPaused`, `MentionOnDelays`, `MentionOnResults`, `CensorResults`, `RoleManagement`) are in `GuildSettings`, one row per guild (`GuildSettings.GuildId` is unique). Every new guild gets its settings row with the defaults and its default filter when it is created.
 - `AddedRoleManagement` adds `GuildSettings.RoleManagement` (default `false`) and makes `Filters.RoleDiscordId` nullable. Already existing guilds are migrated so nothing changes for them: guilds that already have an alert role or filters (and therefore roles) get `RoleManagement = true`, guilds without filters get the default filter as a row. Reverting the migration deletes all filters without role.
 - One leftover of that migration: an existing guild with an alert role but without filters has `RoleManagement = true` and a default filter without role. The api handles that (the filter just pings no extra role), disabling and enabling the role management once gives the filter its role.
@@ -275,6 +281,7 @@ New database, the tables of v1 are not migrated by the api. The prod data of v1 
 - `AddedAlertsHistory` copies the rows of both old tables, otherwise alerts would be sent again. Only their `AlertsSent` counts are lost.
 - Enums are saved as numbers (`EventTier`, `AlertType`, ...), so existing values must never change.
 - `AlertsGuildHistory` has one row per guild and alert (`MatchId`, `Type` = `Match` (0), `Delay` (1) or `Result` (2), `CreatedAt` = time of the alert), deleted together with the guild. Sent means handed over to the bot, nothing is saved if no bot is connected to the stream.
+- `Logs` has the logs of all three apps, see section 11. They are deleted after 30 days (`Constants.LogRetentionDays`).
 
 ### Translation of the v1 prod data
 
@@ -474,3 +481,31 @@ Filters work like in the alerts: any filter that passes is enough, a guild witho
 - `MatchBase` has the new computed properties `Tier`, `TierString` and `IsHltvCovered`.
 - The validation of request bodies moved from the controllers to attributes of the DTOs.
 - AutoMapper, SignalR, Playwright and HtmlAgilityPack are no longer used.
+
+## 11. Logs
+
+All three apps still log to their console, and additionally save their logs in the table `Logs`.
+
+- Api: `DatabaseLoggerProvider` is registered next to the console, every `_logger` call reaches both. `toDatabase: false` turns the database off for a single log, `category` marks what happened (`Utils/DatabaseLogging.cs`).
+- `category` tells what happened, the tags where. `Source`, `Severity` and `Category` are names in the request and numbers in the database.
+- Bot and web app: their loggers collect the logs and send them to `POST api/Logs`.
+- `CreatedAt` is the time it was logged (the `timestamp` of the request), not the time it was saved. The `BotGregDbContext` does not overwrite it for logs.
+- The logs are queued and saved every few seconds by the `LogWriter`, a slow or unreachable database never blocks anything. Logs of the database itself (`Microsoft.EntityFrameworkCore`, `MySqlConnector`) are only written to the console.
+
+```jsonc
+// POST api/Logs -> 202
+{
+  "source": "Bot", // Bot or Web
+  "logs": [ // max 500
+    {
+      "timestamp": "2026-12-30T20:00:00.000Z",
+      "severity": "Error", // Debug, Info, Warning, Error or Critical
+      "category": "AlertFailed", // optional, all values: Models/Enums/LogCategory.cs. Misc (default), CommandUsed, AlertFailed, ...
+      "tags": ["alerts", "matches"],
+      "message": "...", // cut off after 4000 characters
+      "exception": null, // optional, cut off after 8000 characters
+      "guildDiscordId": "123" // optional, only if the log belongs to a server
+    }
+  ]
+}
+```

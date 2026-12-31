@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 namespace BOT_Greg_v2_API.Utils;
 
 /*
- * Everything related to the console logs, registered in the Program.cs. The logs are written in this format:
+ * Everything related to the console logs, registered in the Program.cs (database logs: DatabaseLogging.cs). The logs are written in this format:
  * 21:05:01 INF [alerts] [matches] Found 3 starting matches, sending 2 match alerts
  *
  * LoggingTags:             which tags a class gets and which color a tag has (the part that is edited from time to time)
@@ -32,6 +32,7 @@ public static class LoggingTags
         { "LiquipediaService", new[] { "liquipedia" } },
         { "VrsService", new[] { "vrs" } },
         { "AlertsHelper", new[] { "alerts" } },
+        { "LogWriter", new[] { "logs" } },
 
         // app.Logger in the Program.cs uses the name of the project as category
         { "BOT-Greg-v2_API", new[] { "app" } },

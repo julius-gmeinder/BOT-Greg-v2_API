@@ -1,4 +1,6 @@
-﻿using BOT_Greg_v2_API.Models.External;
+﻿using BOT_Greg_v2_API.Models.Enums;
+using BOT_Greg_v2_API.Models.External;
+using BOT_Greg_v2_API.Utils;
 using System.Text.Json;
 
 namespace BOT_Greg_v2_API.Services;
@@ -23,7 +25,7 @@ public class VrsService
 
         if (string.IsNullOrEmpty(latestFilePath))
         {
-            _logger.LogError("Could not find latest VRS file");
+            _logger.LogError("Could not find latest VRS file", category: LogCategory.DataFetchFailed);
             return teams;
         }
 
@@ -33,7 +35,7 @@ public class VrsService
 
         if (!response.IsSuccessStatusCode)
         {
-            _logger.LogError($"Failed to fetch raw VRS file: {response.StatusCode}");
+            _logger.LogError($"Failed to fetch raw VRS file: {response.StatusCode}", category: LogCategory.DataFetchFailed);
             return teams;
         }
 

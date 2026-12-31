@@ -16,6 +16,7 @@ public class BotGregDbContext : DbContext
     public DbSet<RoleLink> RoleLinks { get; set; }
     public DbSet<AlertHistory> AlertsHistory { get; set; }
     public DbSet<AlertGuildHistory> AlertsGuildHistory { get; set; }
+    public DbSet<Log> Logs { get; set; }
 
     public override int SaveChanges()
     {
@@ -42,7 +43,10 @@ public class BotGregDbContext : DbContext
         {
             if (entry.State == EntityState.Added)
             {
-                entry.Entity.CreatedAt = utcNow;
+                // logs are saved later than they happen, the LogQueue already set the right time
+                if (entry.Entity is not Log)
+                    entry.Entity.CreatedAt = utcNow;
+
                 entry.Entity.UpdatedAt = null;
             }
             else if (entry.State == EntityState.Modified)

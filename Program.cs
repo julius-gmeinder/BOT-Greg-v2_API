@@ -2,6 +2,7 @@ using BOT_Greg_v2_API.Data;
 using BOT_Greg_v2_API.Repos;
 using BOT_Greg_v2_API.Services;
 using BOT_Greg_v2_API.Services.Alerts;
+using BOT_Greg_v2_API.Services.Logging;
 using BOT_Greg_v2_API.Utils;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,6 +25,13 @@ public class Program
             options.FormatterName = LoggingFormatter.FormatterName;
         });
         builder.Logging.AddConsoleFormatter<LoggingFormatter, LoggingFormatterOptions>();
+
+        // every log is also saved in the database, except the ones of the database itself:
+        // if it is not reachable, every failed try to save the logs would create new logs
+        builder.Services.AddSingleton<LogQueue>();
+        builder.Services.AddSingleton<ILoggerProvider, DatabaseLoggerProvider>();
+        builder.Logging.AddFilter<DatabaseLoggerProvider>("Microsoft.EntityFrameworkCore", LogLevel.None);
+        builder.Logging.AddFilter<DatabaseLoggerProvider>("MySqlConnector", LogLevel.None);
 
         string connString = builder.Configuration.GetConnectionString("BotGregDb")!;
         builder.Services.AddDbContextPool<BotGregDbContext>(options =>
@@ -63,7 +71,8 @@ public class Program
         builder.Services.AddScoped<MatchDelaysService>();
         builder.Services.AddScoped<ResultAlertsService>();
 
-        // Backgroundworker
+        // Backgroundworker (services are stopped in reverse order, so the LogWriter still saves the last logs of the others)
+        builder.Services.AddHostedService<LogWriter>();
         builder.Services.AddHostedService<BackgroundWorker>();
         builder.Services.AddHostedService<AlertStreamHeartbeat>();
 

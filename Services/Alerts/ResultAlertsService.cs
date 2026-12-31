@@ -3,6 +3,7 @@ using BOT_Greg_v2_API.Models.Entities;
 using BOT_Greg_v2_API.Models.Enums;
 using BOT_Greg_v2_API.Models.External;
 using BOT_Greg_v2_API.Repos;
+using BOT_Greg_v2_API.Utils;
 
 namespace BOT_Greg_v2_API.Services.Alerts;
 
@@ -70,7 +71,7 @@ public class ResultAlertsService
         }
 
         var alertsToSend = resultAlerts.Where(x => x.Guilds.Count > 0).ToList();
-        _logger.LogInformation($"Found {newResults.Count} new results, sending {alertsToSend.Count} result alerts");
+        _logger.LogInformation($"Found {newResults.Count} new results, sending {alertsToSend.Count} result alerts", category: LogCategory.AlertSent);
 
         bool botIsConnected = _stream.ClientCount > 0;
 

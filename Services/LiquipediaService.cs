@@ -83,7 +83,7 @@ public class LiquipediaService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Fetching {key} failed");
+                _logger.LogError(ex, $"Fetching {key} failed", category: LogCategory.DataFetchFailed);
             }
 
             if (data == null)
@@ -137,7 +137,7 @@ public class LiquipediaService
 
         if (!response.IsSuccessStatusCode)
         {
-            _logger.LogError($"Fetching matches failed: {response.StatusCode} - {response.ReasonPhrase}");
+            _logger.LogError($"Fetching matches failed: {response.StatusCode} - {response.ReasonPhrase}", category: LogCategory.DataFetchFailed);
             return null;
         }
 
@@ -201,7 +201,7 @@ public class LiquipediaService
 
         if (!response.IsSuccessStatusCode)
         {
-            _logger.LogError($"Fetching live matches failed: {response.StatusCode} - {response.ReasonPhrase}");
+            _logger.LogError($"Fetching live matches failed: {response.StatusCode} - {response.ReasonPhrase}", category: LogCategory.DataFetchFailed);
             return null;
         }
 
@@ -268,7 +268,7 @@ public class LiquipediaService
 
         if (!response.IsSuccessStatusCode)
         {
-            _logger.LogError($"Fetching results failed: {response.StatusCode} - {response.ReasonPhrase}");
+            _logger.LogError($"Fetching results failed: {response.StatusCode} - {response.ReasonPhrase}", category: LogCategory.DataFetchFailed);
             return null;
         }
 
@@ -555,7 +555,7 @@ public class LiquipediaService
             if (!response.IsSuccessStatusCode)
             {
                 // a partial list would be cached for 24 hours, so a failed page fails everything
-                _logger.LogError($"Fetching events failed: {response.StatusCode} - {response.ReasonPhrase}");
+                _logger.LogError($"Fetching events failed: {response.StatusCode} - {response.ReasonPhrase}", category: LogCategory.DataFetchFailed);
                 return null;
             }
 
@@ -624,7 +624,7 @@ public class LiquipediaService
 
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogError($"Fetching event end dates failed: {response.StatusCode} - {response.ReasonPhrase}");
+                _logger.LogError($"Fetching event end dates failed: {response.StatusCode} - {response.ReasonPhrase}", category: LogCategory.DataFetchFailed);
                 return null;
             }
 
@@ -642,7 +642,7 @@ public class LiquipediaService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Fetching event end dates failed");
+            _logger.LogError(ex, "Fetching event end dates failed", category: LogCategory.DataFetchFailed);
             return null;
         }
     }
@@ -747,7 +747,7 @@ public class LiquipediaService
 
         if (!response.IsSuccessStatusCode)
         {
-            _logger.LogError($"Fetching teams failed: {response.StatusCode} - {response.ReasonPhrase}");
+            _logger.LogError($"Fetching teams failed: {response.StatusCode} - {response.ReasonPhrase}", category: LogCategory.DataFetchFailed);
             return null;
         }
 
@@ -820,7 +820,7 @@ public class LiquipediaService
 
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogError($"Fetching squad players failed: {response.StatusCode} - {response.ReasonPhrase}");
+                _logger.LogError($"Fetching squad players failed: {response.StatusCode} - {response.ReasonPhrase}", category: LogCategory.DataFetchFailed);
                 return null;
             }
 
