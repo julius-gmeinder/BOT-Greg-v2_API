@@ -9,7 +9,8 @@ public class Guild : BaseEntity
     [Required, MaxLength(22)]
     public string DiscordId { get; set; } = null!;
 
-    [Required]
+    // limit of discord
+    [Required, MaxLength(100)]
     public string GuildName { get; set; } = null!;
 
     [Required]

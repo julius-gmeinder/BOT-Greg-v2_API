@@ -46,7 +46,7 @@ public class RoleLinksController : ControllerBase
     }
 
     [HttpDelete("")]
-    public async Task<IActionResult> RemoveRoleLinkAsync([FromBody] RoleLinkRemoveDto linkDto)
+    public async Task<IActionResult> RemoveRoleLinkAsync([FromBody] RoleLinkDeleteDto linkDto)
     {
         var link = await _links.GetRoleLinkAsync(linkDto.BotRoleDiscordId, linkDto.LinkedRoleDiscordId);
         if (link == null)

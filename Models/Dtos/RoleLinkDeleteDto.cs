@@ -2,7 +2,7 @@
 
 namespace BOT_Greg_v2_API.Models.Dtos;
 
-public class RoleLinkRemoveDto
+public class RoleLinkDeleteDto
 {
     [Required]
     public string BotRoleDiscordId { get; set; } = null!;

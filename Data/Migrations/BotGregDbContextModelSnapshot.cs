@@ -154,7 +154,8 @@ namespace BOT_Greg_v2_API.Data.Migrations
 
                     b.Property<string>("GuildName")
                         .IsRequired()
-                        .HasColumnType("longtext");
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
 
                     b.Property<string>("MatchAlertsChannelDiscordId")
                         .HasMaxLength(22)

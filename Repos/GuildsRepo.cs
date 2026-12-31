@@ -83,9 +83,8 @@ public class GuildsRepo
     {
         return new
         {
-            // same names as in the alert config, so a property is always called the same
-            MatchAlertChannelDiscordId = guild.MatchAlertsChannelDiscordId,
-            ResultAlertChannelDiscordId = guild.ResultAlertsChannelDiscordId,
+            guild.MatchAlertsChannelDiscordId,
+            guild.ResultAlertsChannelDiscordId,
             guild.AlertRoleDiscordId,
             guild.Settings.AlertsPaused,
             guild.Settings.MentionOnDelays,
@@ -129,8 +128,8 @@ public class GuildsRepo
     {
         return new AlertConfigDto()
         {
-            MatchAlertChannelDiscordId = guild.MatchAlertsChannelDiscordId,
-            ResultAlertChannelDiscordId = guild.ResultAlertsChannelDiscordId,
+            MatchAlertsChannelDiscordId = guild.MatchAlertsChannelDiscordId,
+            ResultAlertsChannelDiscordId = guild.ResultAlertsChannelDiscordId,
             AlertRoleDiscordId = guild.AlertRoleDiscordId
         };
     }
@@ -139,8 +138,8 @@ public class GuildsRepo
     {
         var oldConfig = GetGuildsConfig(guild);
 
-        guild.MatchAlertsChannelDiscordId = configDto.MatchAlertChannelDiscordId;
-        guild.ResultAlertsChannelDiscordId = configDto.ResultAlertChannelDiscordId;
+        guild.MatchAlertsChannelDiscordId = configDto.MatchAlertsChannelDiscordId;
+        guild.ResultAlertsChannelDiscordId = configDto.ResultAlertsChannelDiscordId;
 
         // the alert role can only be replaced, not removed (it gets removed when the role management is disabled)
         // the controller makes sure, that it is only set if the role management is enabled

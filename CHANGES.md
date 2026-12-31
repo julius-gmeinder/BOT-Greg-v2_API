@@ -133,8 +133,8 @@ Every Discord id is called `...DiscordId` now, so it can't be mixed up with the 
 | `linkedRoleId` | `linkedRoleDiscordId` | bodies of `POST` / `DELETE api/RoleLinks` |
 | `linkedRoleIds` | `linkedRoleDiscordIds` | `GET api/RoleLinks/tree` |
 | `alertRoleId` | `alertRoleDiscordId` | alert config (`GET` / `POST api/Alerts/config`) |
-| `matchAlertChannelId` | `matchAlertChannelDiscordId` | alert config |
-| `resultAlertChannelId` | `resultAlertChannelDiscordId` | alert config |
+| `matchAlertChannelId` | `matchAlertsChannelDiscordId` | alert config |
+| `resultAlertChannelId` | `resultAlertsChannelDiscordId` | alert config |
 | `channelId` | `channelDiscordId` | `guilds` of the alert events |
 
 The tables below already use the new names.
@@ -266,7 +266,7 @@ The settings work like the alert config now: one endpoint to get all of them, on
 
 ## 6. Database
 
-New database, the tables of v1 are not migrated by the api. The prod data of v1 is translated once with a separate sql file, see "Translation of the v1 prod data" below. Run `dotnet ef database update` (or `Update-Database`) to apply the new migrations `AddedAlertTables`, `MovedSettingsToGuildSettings`, `RenamedDiscordIds` (only renames columns and an index, no data is lost), `AddedRoleManagement`, `AddedAlertsHistory`, `AddedLogs` and `AddedGuildAuditLogs`.
+New database, the tables of v1 are not migrated by the api. The prod data of v1 is translated once with a separate sql file, see "Translation of the v1 prod data" below. Run `dotnet ef database update` (or `Update-Database`) to apply the new migrations `AddedAlertTables`, `MovedSettingsToGuildSettings`, `RenamedDiscordIds` (only renames columns and an index, no data is lost), `AddedRoleManagement`, `AddedAlertsHistory`, `AddedLogs`, `AddedGuildAuditLogs` and `LimitedGuildName`.
 
 - Every table has a GuidV7 `Id` as primary key, plus `CreatedAt` and `UpdatedAt` (`BaseEntity`).
 - Discord ids are normal columns named `...DiscordId` (`Guilds.DiscordId`, `Guilds.AlertRoleDiscordId`, `Filters.RoleDiscordId`, `RoleLinks.BotRoleDiscordId`, ...). `Guilds.DiscordId` is unique.
