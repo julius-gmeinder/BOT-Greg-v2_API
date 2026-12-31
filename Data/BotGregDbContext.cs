@@ -14,8 +14,8 @@ public class BotGregDbContext : DbContext
     public DbSet<GuildSettings> GuildSettings { get; set; }
     public DbSet<Filter> Filters { get; set; }
     public DbSet<RoleLink> RoleLinks { get; set; }
-    public DbSet<HistoryMatchAlert> HistoryMatchAlerts { get; set; }
-    public DbSet<HistoryResultAlert> HistoryResultAlerts { get; set; }
+    public DbSet<AlertHistory> AlertsHistory { get; set; }
+    public DbSet<AlertGuildHistory> AlertsGuildHistory { get; set; }
 
     public override int SaveChanges()
     {

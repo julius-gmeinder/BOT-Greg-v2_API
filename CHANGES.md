@@ -252,7 +252,7 @@ The settings work like the alert config now: one endpoint to get all of them, on
 - **Match alerts:** sent for matches that start within the next 5 minutes, once per match.
 - **Match delays:** sent when an already alerted match is upcoming again with a different start time. v1 only looked at the next 6 hours, v2 looks at all fetched matches (next 25 hours).
 - **Result alerts:** sent for every finished match of the last 24 hours that was not processed yet.
-- **History:** every processed match / result is saved, also if no guild was alerted (`AlertsSent = 0`). In v1 those were skipped, so a guild that finished its setup later got flooded with all results of the day.
+- **History:** every processed match / result is saved, also if no guild was alerted. In v1 those were skipped, so a guild that finished its setup later got flooded with all results of the day.
 - **VRS rank filter:** unchanged (both teams have to be ranked within the top x), but the ranks come from the Valve standings, matched to Liquipedia teams.
 - **Event filter:** compares the filter with `eventName` of the match (case insensitive).
 
@@ -260,18 +260,21 @@ The settings work like the alert config now: one endpoint to get all of them, on
 
 ## 6. Database
 
-New database, the tables of v1 are not migrated by the api. The prod data of v1 is translated once with a separate sql file, see "Translation of the v1 prod data" below. Run `dotnet ef database update` (or `Update-Database`) to apply the new migrations `AddedAlertTables`, `MovedSettingsToGuildSettings`, `RenamedDiscordIds` (only renames columns and an index, no data is lost) and `AddedRoleManagement`.
+New database, the tables of v1 are not migrated by the api. The prod data of v1 is translated once with a separate sql file, see "Translation of the v1 prod data" below. Run `dotnet ef database update` (or `Update-Database`) to apply the new migrations `AddedAlertTables`, `MovedSettingsToGuildSettings`, `RenamedDiscordIds` (only renames columns and an index, no data is lost), `AddedRoleManagement` and `AddedAlertsHistory`.
 
 - Every table has a GuidV7 `Id` as primary key, plus `CreatedAt` and `UpdatedAt` (`BaseEntity`).
 - Discord ids are normal columns named `...DiscordId` (`Guilds.DiscordId`, `Guilds.AlertRoleDiscordId`, `Filters.RoleDiscordId`, `RoleLinks.BotRoleDiscordId`, ...). `Guilds.DiscordId` is unique.
 - Settings, filters and role links reference the guild by its internal `Id` (foreign key column `GuildId`, cascade delete). `GuildId` is always the internal Guid, never the Discord id.
-- Tables: `Guilds`, `GuildSettings`, `Filters`, `RoleLinks`, `HistoryMatchAlerts`, `HistoryResultAlerts`.
+- Tables: `Guilds`, `GuildSettings`, `Filters`, `RoleLinks`, `AlertsHistory`, `AlertsGuildHistory`.
 - `Guilds` only holds the guild data and the alert config (`AlertRoleDiscordId`, `MatchAlertsChannelDiscordId`, `ResultAlertsChannelDiscordId`). The settings (`AlertsPaused`, `MentionOnDelays`, `MentionOnResults`, `CensorResults`, `RoleManagement`) are in `GuildSettings`, one row per guild (`GuildSettings.GuildId` is unique). Every new guild gets its settings row with the defaults and its default filter when it is created.
 - `AddedRoleManagement` adds `GuildSettings.RoleManagement` (default `false`) and makes `Filters.RoleDiscordId` nullable. Already existing guilds are migrated so nothing changes for them: guilds that already have an alert role or filters (and therefore roles) get `RoleManagement = true`, guilds without filters get the default filter as a row. Reverting the migration deletes all filters without role.
 - One leftover of that migration: an existing guild with an alert role but without filters has `RoleManagement = true` and a default filter without role. The api handles that (the filter just pings no extra role), disabling and enabling the role management once gives the filter its role.
 - `MovedSettingsToGuildSettings` copies the settings of already existing guilds from the old `Guilds` columns into `GuildSettings` before it drops the columns (and back, when it is reverted).
 - Removed tables: `FiltersNews`, `HistoryNewsAlerts` and all `HLTV_*` tables. Matches, results, events and teams are no longer stored, they come from the (cached) `LiquipediaService`.
-- `HistoryMatchAlerts` / `HistoryResultAlerts` use the Liquipedia `MatchId` (unique) instead of the HLTV url.
+- `AlertsHistory` replaces `HistoryMatchAlerts` and `HistoryResultAlerts`. It only tells which matches / results were already processed: Liquipedia `MatchId` (instead of the HLTV url) + `Type` (`Match` or `Result`), unique together. `DateTime` is the start time of the last alert of a match, a delay updates it (null for results).
+- `AddedAlertsHistory` copies the rows of both old tables, otherwise alerts would be sent again. Only their `AlertsSent` counts are lost.
+- Enums are saved as numbers (`EventTier`, `AlertType`, ...), so existing values must never change.
+- `AlertsGuildHistory` has one row per guild and alert (`MatchId`, `Type` = `Match` (0), `Delay` (1) or `Result` (2), `CreatedAt` = time of the alert), deleted together with the guild. Sent means handed over to the bot, nothing is saved if no bot is connected to the stream.
 
 ### Translation of the v1 prod data
 

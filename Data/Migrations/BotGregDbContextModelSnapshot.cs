@@ -25,6 +25,69 @@ namespace BOT_Greg_v2_API.Data.Migrations
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
+            modelBuilder.Entity("BOT_Greg_v2_API.Models.Entities.AlertGuildHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("GuildId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("MatchId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GuildId");
+
+                    b.HasIndex("MatchId");
+
+                    b.ToTable("AlertsGuildHistory");
+                });
+
+            modelBuilder.Entity("BOT_Greg_v2_API.Models.Entities.AlertHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("DateTime")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("MatchId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MatchId", "Type")
+                        .IsUnique();
+
+                    b.ToTable("AlertsHistory");
+                });
+
             modelBuilder.Entity("BOT_Greg_v2_API.Models.Entities.Filter", b =>
                 {
                     b.Property<Guid>("Id")
@@ -150,65 +213,6 @@ namespace BOT_Greg_v2_API.Data.Migrations
                     b.ToTable("GuildSettings");
                 });
 
-            modelBuilder.Entity("BOT_Greg_v2_API.Models.Entities.HistoryMatchAlert", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("char(36)");
-
-                    b.Property<int>("AlertsSent")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<DateTime>("DateTime")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<string>("MatchId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("varchar(64)");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("MatchId")
-                        .IsUnique();
-
-                    b.ToTable("HistoryMatchAlerts");
-                });
-
-            modelBuilder.Entity("BOT_Greg_v2_API.Models.Entities.HistoryResultAlert", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("char(36)");
-
-                    b.Property<int>("AlertsSent")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<string>("MatchId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("varchar(64)");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("MatchId")
-                        .IsUnique();
-
-                    b.ToTable("HistoryResultAlerts");
-                });
-
             modelBuilder.Entity("BOT_Greg_v2_API.Models.Entities.RoleLink", b =>
                 {
                     b.Property<Guid>("Id")
@@ -239,6 +243,17 @@ namespace BOT_Greg_v2_API.Data.Migrations
                     b.HasIndex("GuildId");
 
                     b.ToTable("RoleLinks");
+                });
+
+            modelBuilder.Entity("BOT_Greg_v2_API.Models.Entities.AlertGuildHistory", b =>
+                {
+                    b.HasOne("BOT_Greg_v2_API.Models.Entities.Guild", "Guild")
+                        .WithMany()
+                        .HasForeignKey("GuildId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Guild");
                 });
 
             modelBuilder.Entity("BOT_Greg_v2_API.Models.Entities.Filter", b =>

@@ -51,8 +51,8 @@ public class Program
         builder.Services.AddScoped<AlertsRepo>();
         builder.Services.AddScoped<FiltersRepo>();
         builder.Services.AddScoped<RoleLinksRepo>();
-        builder.Services.AddScoped<HistoryMatchAlertsRepo>();
-        builder.Services.AddScoped<HistoryResultAlertsRepo>();
+        builder.Services.AddScoped<AlertsHistoryRepo>();
+        builder.Services.AddScoped<AlertsGuildHistoryRepo>();
         builder.Services.AddScoped<AutocompleteRepo>();
 
         // Alerts
